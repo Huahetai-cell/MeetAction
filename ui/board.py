@@ -144,6 +144,10 @@ def _timeline(tasks, issues):
                     },
                     hoverinfo="skip",
                 )
+            tick_dates = sorted({t["due_date"] for t in dated})
+            if len(tick_dates) > 8:
+                step = -(-len(tick_dates) // 8)
+                tick_dates = list(dict.fromkeys(tick_dates[::step] + [tick_dates[-1]]))
             fig.update_layout(
                 height=max(240, 42 * len(dated) + 100),
                 margin={"t": 15, "b": 30, "l": 10, "r": 10},
@@ -151,7 +155,8 @@ def _timeline(tasks, issues):
                 xaxis={
                     "title": "截止日期",
                     "type": "date",
-                    "tickformat": "%Y-%m-%d",
+                    "tickvals": tick_dates,
+                    "ticktext": tick_dates,
                 },
                 yaxis={
                     "title": None,
