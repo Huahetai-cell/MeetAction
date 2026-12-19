@@ -5,12 +5,13 @@ from dotenv import load_dotenv
 
 from agent.controller import run
 from agent.memory import recent
-from agent.mock import COMMANDS, SAMPLE
+from agent.mock import COMMANDS
 from db.database import ROOT, folder, history, init, snapshot, today
 from services.conflicts import inspect_tasks
 from services.statistics import statistics
 from services.tasks import LABEL
 from ui.board import board
+from ui.imports import new_meeting
 
 st.set_page_config(page_title="会后见 · MeetAction", page_icon="◈", layout="wide")
 load_dotenv(ROOT / ".env")
@@ -132,32 +133,7 @@ if not mid:
     st.title("让每一次会议，都有下文。")
     st.write("粘贴讨论记录，整理分工、核对依赖，确认后生成团队看板。")
     with st.container(border=True):
-        st.subheader("会议记录")
-        if not online:
-            st.info(
-                "当前为模拟模式，仅支持下方课堂样例。配置在线模型后可分析自己的会议。"
-            )
-        upload = st.file_uploader(
-            "上传 UTF-8 文本", type=["txt", "md"], key=f"file{s.seed}"
-        )
-        key = f"notes{s.seed}"
-        s.setdefault(key, "" if online else SAMPLE)
-        if upload and s.get("loaded") != (s.seed, upload.file_id):
-            try:
-                s[key] = upload.getvalue().decode("utf-8-sig")
-                s.loaded = (s.seed, upload.file_id)
-            except UnicodeError:
-                st.error("请将文件另存为 UTF-8")
-        if st.button("加载课堂示例", icon=":material/auto_stories:"):
-            s[key] = SAMPLE
-        notes = st.text_area("会议原文", height=180, key=key, max_chars=24000)
-        if st.button(
-            "生成任务草稿",
-            type="primary",
-            disabled=not notes.strip(),
-            icon=":material/auto_awesome:",
-        ):
-            execute(notes)
+        new_meeting(s, online, execute)
     st.stop()
 
 m, tasks = snapshot(mid)
