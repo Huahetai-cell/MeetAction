@@ -18,6 +18,21 @@ python -m venv .venv
 
 在浏览器打开 [本地工作台](http://127.0.0.1:8501)。应用会自动拉起 MCP 服务，无需单独启动。可用 Ctrl+C 结束。
 
+## 项目结构
+
+| 路径 | 职责 |
+|---|---|
+| `app.py` | Streamlit 页面入口：侧栏导航（智能工作台、任务看板、会议历史、导出中心）与对话执行 |
+| `agent/` | `controller.py` 对话控制器与工具调用循环，`llm.py` 在线模型客户端，`memory.py` 会话记忆，`mock.py` 无密钥时的预设样例与指令 |
+| `mcp_server/server.py` | FastMCP 服务入口，以标准输入输出方式暴露七个工具 |
+| `services/` | 业务逻辑：`tasks.py` 草稿与任务查询修改，`conflicts.py` 冲突、遗漏、重复与负载检查，`statistics.py` 完成率统计，`imports.py` 文档解析与录音转写，`tencent.py` 腾讯会议只读同步，`export.py` 生成 Excel 与 Markdown |
+| `db/` | `schema.sql` 建表脚本（会议、任务、依赖、对话四张表）与 `database.py` 连接、建库及一致性快照 |
+| `ui/` | `board.py` 任务看板，`imports.py` 新建会议的导入向导 |
+| `tests/` | `test_app.py` 业务流程与 MCP 演示，`test_business.py` 导出与任务修改边界，`test_imports.py` 文档、链接与授权模拟，`test_live.py` 真实模型验收 |
+| `docs/` | `design.md` 实现设计，`blog.md` 博客公开稿，`images/` 界面截图 |
+| `examples/` | 课堂示例会议、示例分工表与纪要 |
+| `data/` | 运行时生成：`meet.sqlite`、导出文件与转写模型，已在 `.gitignore` 中忽略，可用环境变量 `MEET_DATA` 改到其他目录 |
+
 ## 导入真实会议
 
 点击「新建会议」，选择来源，预览可编辑的内容。已有文字时可以选择替换、追加或取消。新会议只在点击「生成任务草稿」时向在线模型提交预览文字，单次上限 24,000 字。模拟模式可试用导入，但只能分析课堂样例。
