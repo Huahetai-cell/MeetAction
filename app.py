@@ -75,7 +75,7 @@ with st.sidebar:
     configured = bool(os.getenv("OPENAI_API_KEY"))
     online = st.toggle("在线模型", value=configured, disabled=not configured)
     st.caption(
-        "在线模式 · 内容将发送给配置的模型服务"
+        f"在线模式 · {os.getenv('OPENAI_MODEL') or 'gpt-4.1-mini'} · 内容将发送给模型服务"
         if online
         else "模拟模式 · 固定样例，真实本地工具"
     )
