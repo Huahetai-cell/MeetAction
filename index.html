@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="会后见 · 试着解决接口比联调晚一天的排期冲突，把会议记录变成可执行的任务清单。"
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>会后见 · MeetAction</title>
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="export.js"></script>
+    <script defer src="session.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <aside id="side">
+      <a href="index.html" class="logo"
+        ><img src="mark.svg" width="37" height="37" alt="" /><span
+          >会后见<small>MeetAction</small></span
+        ></a
+      >
+      <button class="primary new" data-act="new">
+        <i data-icon="plus"></i>新建会议
+      </button>
+      <nav id="nav"></nav>
+      <div class="sidefoot">
+        <button data-act="help"><i data-icon="info"></i>体验说明</button>
+        <button data-act="reset"><i data-icon="undo"></i>重置示例</button>
+        <a
+          href="https://github.com/Huahetai-cell/MeetAction"
+          target="_blank"
+          rel="noopener"
+          ><i data-icon="code"></i>GitHub 源码<i data-icon="out"></i
+        ></a>
+      </div>
+    </aside>
+    <button hidden id="veil" data-act="menu" aria-label="关闭导航"></button>
+    <main>
+      <header>
+        <button data-act="menu" id="menu" aria-label="展开导航">
+          <i data-icon="menu"></i></button
+        ><span class="crumb">会后见　/　</span><b id="page"></b
+        ><button class="pill" data-act="help">
+          <span class="dot"></span>浏览器体验版<i data-icon="info"></i>
+        </button>
+      </header>
+      <div class="pad">
+        <div class="titleline">
+          <div>
+            <h1 id="title"></h1>
+            <div id="meta"></div>
+          </div>
+          <div class="actions">
+            <button class="outline" data-act="notes">
+              <i data-icon="doc"></i>会议原文</button
+            ><button class="primary" data-act="export">
+              <i data-icon="download"></i>导出成果
+            </button>
+          </div>
+        </div>
+        <div id="metrics"></div>
+        <div id="view"></div>
+        <footer>
+          数据仅保存在当前标签页。体验版使用本地规则，<a
+            target="_blank"
+            rel="noopener"
+            href="https://github.com/Huahetai-cell/MeetAction#readme"
+            >完整版</a
+          >
+          使用 DeepSeek 和 MCP。
+        </footer>
+      </div>
+    </main>
+    <dialog id="modal" aria-labelledby="dialogtitle"></dialog>
+    <div role="status" id="toast"></div>
+  </body>
+</html>
