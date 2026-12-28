@@ -1,6 +1,8 @@
 import asyncio
 import json
 import sys
+from time import perf_counter
+from uuid import uuid4
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -10,11 +12,12 @@ from agent.mock import simulate
 from db.database import ROOT, folder
 
 
-async def turn(text, mid=None, online=False, action=None):
+async def turn(text, mid=None, online=False, action=None, on_tool=None):
     env = {
         "MEET_DATA": str(folder().resolve()),
         "PYTHONUTF8": "1",
         "OPENBLAS_NUM_THREADS": "1",
+        "MEET_TURN": uuid4().hex,
     }
     params = StdioServerParameters(
         command=sys.executable, args=["-m", "mcp_server.server"], cwd=str(ROOT), env=env
@@ -72,7 +75,15 @@ async def turn(text, mid=None, online=False, action=None):
                 "ok": False,
             }
             trace.append(record)
-            response = await asyncio.wait_for(session.call_tool(name, args), timeout=30)
+            if on_tool:
+                on_tool(name, len(trace))
+            start = perf_counter()
+            try:
+                response = await asyncio.wait_for(
+                    session.call_tool(name, args), timeout=30
+                )
+            finally:
+                record["ms"] = round((perf_counter() - start) * 1000)
             if response.isError:
                 record["result"] = response.content[0].text
                 raise ValueError(record["result"])

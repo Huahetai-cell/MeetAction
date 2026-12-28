@@ -35,6 +35,8 @@ def recent(mid):
 def focus(messages):
     for msg in reversed(messages):
         for item in reversed(msg["trace"]):
+            if item["ok"] and item["name"] == "undo_edit":
+                return None
             if item["ok"] and item["name"] == "update_task":
                 return item["result"]["id"]
             if item["ok"] and item["name"] == "list_tasks":

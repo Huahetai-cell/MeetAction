@@ -1,9 +1,11 @@
+import json
 import os
 
 import pytest
 from dotenv import load_dotenv
 
 from agent.controller import run
+from agent.memory import recent
 from agent.mock import SAMPLE
 from db.database import ROOT, folder, init, snapshot
 
@@ -35,3 +37,24 @@ def test_live(tmp_path, monkeypatch):
     assert any("联调" in t["title"] and t["due_date"] == "2026-12-24" for t in tasks)
     assert sum(t["status"] == "done" for t in tasks) == 1
     assert {p.suffix for p in folder().iterdir()} >= {".xlsx", ".md"}
+    if os.getenv("MEET_CAPTURE") == "1":
+        # Only export this isolated synthetic fixture. No tokens, paths or raw model payloads.
+        messages = recent(mid)
+        capture = []
+        for user, answer in zip(messages[::2], messages[1::2], strict=True):
+            capture.append(
+                {
+                    "query": user["content"],
+                    "reply": answer["content"],
+                    "tools": [
+                        [item["name"], item["ms"], item["ok"]]
+                        for item in answer["trace"]
+                    ],
+                }
+            )
+        (ROOT / "web" / "session.js").write_text(
+            "const replay = "
+            + json.dumps(capture, ensure_ascii=False, indent=2)
+            + ";\n",
+            "utf8",
+        )

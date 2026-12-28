@@ -5,11 +5,11 @@ from dotenv import load_dotenv
 
 from agent.controller import run
 from agent.memory import recent
-from agent.mock import COMMANDS
+from agent.mock import COMMANDS, SAMPLE
 from db.database import ROOT, folder, history, init, snapshot, today
 from services.conflicts import inspect_tasks
 from services.statistics import statistics
-from services.tasks import LABEL
+from services.tasks import LABEL, latest_edit
 from ui.board import board
 from ui.imports import new_meeting
 
@@ -18,9 +18,9 @@ load_dotenv(ROOT / ".env")
 init()
 st.markdown(
     """<style>
-.block-container{max-width:1400px;padding-top:3.2rem}
+.block-container{max-width:1420px;padding-top:3rem;padding-bottom:3rem}
 [data-testid=stSidebar]{background:#fff;border-right:1px solid #e2e8f0}
-[data-testid=stMetric], [data-testid=stVerticalBlockBorderWrapper]{background:white;border-radius:16px}
+[data-testid=stMetric], [data-testid=stVerticalBlockBorderWrapper], [data-testid=stLayoutWrapper]:has(> [data-testid=stVerticalBlock]){background:white;border-radius:16px}
 [data-testid=stMetric]{padding:14px 22px;border:1px solid #e2e8f0}
 [data-testid=stMetricValue]{color:#4338ca;font-weight:650}
 [data-testid=stChatMessage]{background:#f8faff;border-radius:14px}
@@ -28,6 +28,12 @@ st.markdown(
 h1,h2,h3{letter-spacing:-.03em}
 .brand{color:#4338ca;font-weight:750;font-size:22px;margin-bottom:4px}
 .kicker{color:#6366f1;font-size:12px;font-weight:700;letter-spacing:.15em}
+.hero{background:linear-gradient(110deg,#241d67,#5040db 70%,#685ef1);color:white;padding:32px clamp(22px,4vw,52px);border-radius:20px;position:relative;overflow:hidden}
+.hero:after{content:"";width:220px;aspect-ratio:1;border:35px solid #ffffff15;position:absolute;right:-40px;bottom:-110px;border-radius:50%;box-shadow:0 0 0 35px #ffffff09,0 0 0 70px #ffffff09}
+.hero strong{display:block;font-size:clamp(23px,2.4vw,36px);margin:10px 0}
+.hero span{font-size:12px;letter-spacing:.15em;color:#d4d6ff}
+[data-testid=stMetricLabel] p{color:#525e7e}
+@media(max-width:700px){.block-container{padding:3rem 1rem 2rem}[data-testid=stHorizontalBlock]:has([data-testid=stMetric]) > [data-testid=stColumn]{min-width:42%!important;flex:1 1 42%!important}}
 </style>""",
     unsafe_allow_html=True,
 )
@@ -37,6 +43,16 @@ s.setdefault("mid", meetings[0]["id"] if meetings else None)
 s.setdefault("page", "智能工作台")
 s.setdefault("seed", 0)
 mid = s.mid
+TOOL_NAMES = {
+    "list_tasks": "查询任务",
+    "update_task": "修改任务",
+    "check_conflicts": "检查排期",
+    "get_statistics": "统计进度",
+    "preview_meeting": "创建草稿",
+    "save_meeting": "确认分工",
+    "export_report": "生成文件",
+    "undo_edit": "撤销修改",
+}
 
 
 def navigate(target, page="智能工作台"):
@@ -58,6 +74,7 @@ with st.sidebar:
     ):
         if st.button(
             p,
+            disabled=not mid and p in ("任务看板", "导出中心"),
             icon=f":material/{icon}:",
             width="stretch",
             type="secondary" if s.page == p else "tertiary",
@@ -73,6 +90,9 @@ with st.sidebar:
         ):
             navigate(row["id"])
     st.divider()
+    st.link_button(
+        "浏览器体验版 ↗", "https://huahetai-cell.github.io/MeetAction/", width="stretch"
+    )
     configured = bool(os.getenv("OPENAI_API_KEY"))
     online = st.toggle("在线模型", value=configured, disabled=not configured)
     st.caption(
@@ -88,9 +108,15 @@ with st.sidebar:
 
 
 def execute(text, action=None):
-    with st.spinner("正在调用会议工具…"):
+    with st.status("正在连接会议助手…", expanded=True) as status:
+
+        def progress(name, number):
+            status.write(f"{number}. {TOOL_NAMES.get(name, name)} · `{name}`")
+
         try:
-            new, answer, _trace, failed = run(text, mid, online, action)
+            new, answer, _trace, failed = run(
+                text, mid, online, action, on_tool=progress
+            )
         except (ExceptionGroup, OSError, TimeoutError) as exc:
             new, answer, failed = (
                 mid,
@@ -128,10 +154,9 @@ if s.page == "会议历史":
 
 if not mid:
     st.markdown(
-        '<div class="kicker">MEETACTION　 /　新建会议</div>', unsafe_allow_html=True
+        '<div class="hero"><span>MEETACTION　 /　新建会议</span><strong>让每一次会议，都有下文。</strong>导入记录 → 核对任务与冲突 → 确认分工 → 导出成果</div>',
+        unsafe_allow_html=True,
     )
-    st.title("让每一次会议，都有下文。")
-    st.write("粘贴讨论记录，整理分工、核对依赖，确认后生成团队看板。")
     with st.container(border=True):
         new_meeting(s, online, execute)
     st.stop()
@@ -145,7 +170,9 @@ st.markdown(
     unsafe_allow_html=True,
 )
 st.title(m["title"])
-st.write(m["summary"])
+st.text(m["summary"])
+if m["raw_text"].strip() == SAMPLE and m["meeting_date"] == "2026-12-19":
+    st.caption("课堂样例 · 按会议日 2026-12-19 检查逾期，便于随时复演。")
 for col, label, val in zip(
     st.columns(4),
     ["全部任务", "已完成", "时间冲突", "完成进度"],
@@ -159,12 +186,33 @@ for col, label, val in zip(
     col.metric(label, val)
 with st.expander(f"检查结果　·　{len(issues)} 条提醒", expanded=draft and bool(issues)):
     for i in issues:
-        st.write(f"**{i['kind']}**　{i['note']}")
+        st.text(f"{i['kind']}　{i['note']}")
     if not issues:
         st.success("当前未发现冲突或缺失信息")
 with st.expander("查看原始会议记录"):
     st.text(m["raw_text"])
 
+edits = latest_edit(mid)
+if edits:
+    with st.expander("最近一次修改 · 查看差异或撤销"):
+        names = {
+            "title": "标题",
+            "assignee": "负责人",
+            "due_date": "截止日期",
+            "status": "状态",
+            "description": "说明",
+        }
+        for edit in edits:
+            for field, old in edit["before"].items():
+                value = edit["after"][field]
+                if field == "status":
+                    old, value = LABEL[old], LABEL[value]
+                st.text(
+                    f"T{edit['task_id']:02}　{names[field]}　{old or '未定'} → {value or '未定'}"
+                )
+        st.caption("撤销将恢复上面列出的整轮修改。历史导出文件不会改变。")
+        if st.button("确认撤销本轮", key=f"undo{mid}-{edits[-1]['id']}"):
+            execute("撤销上次修改", [("undo_edit", {"revision": edits[-1]["id"]})])
 if draft:
     st.subheader("核对分工草稿")
     st.dataframe(
@@ -214,7 +262,14 @@ def show_trace(records):
                 )
     with st.expander(f"工具执行记录 · {len(records)} 次"):
         for rec in records:
-            st.write(("✓ " if rec["ok"] else "✗ ") + rec["name"])
+            timing = f" · {rec['ms']} ms" if "ms" in rec else ""
+            st.write(
+                ("✓ " if rec["ok"] else "✗ ")
+                + TOOL_NAMES.get(rec["name"], "")
+                + " · "
+                + rec["name"]
+                + timing
+            )
             st.json(rec, expanded=False)
 
 
@@ -233,15 +288,17 @@ if draft:
 left, right = st.columns([1.55, 1])
 with left, st.container(border=True):
     st.subheader("会议助手")
-    with st.container(height=350):
+    with st.container(height=385, autoscroll=True):
         for msg in messages:
             with st.chat_message(msg["role"]):
-                st.write(msg["content"])
+                st.text(msg["content"])
                 show_trace(msg["trace"])
     if prompt := st.chat_input("问进度、调整分工或导出纪要…"):
         execute(prompt)
-    if not online:
-        st.caption("课堂快捷指令 · 建议依次执行")
+    if m["raw_text"].strip() == SAMPLE:
+        st.caption(
+            "课堂快捷指令 · 建议依次执行" + ("，每次均调用在线模型" if online else "")
+        )
         for col, label, cmd in zip(
             st.columns(4), ["解决冲突", "改派博客", "完成设计", "导出成果"], COMMANDS
         ):
@@ -257,7 +314,7 @@ with right, st.container(border=True):
             if any(i["task_id"] == t["id"] for i in issues)
             else "🔵"
         )
-        st.write(symbol + "　" + t["title"])
+        st.text(symbol + "　" + t["title"])
         st.caption(
             f"{t['assignee'] or '待分配'}　·　{t['due_date'] or '日期待定'}　·　{LABEL[t['status']]}"
         )

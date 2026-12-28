@@ -1,6 +1,5 @@
-from db.database import ROOT
+from db.database import SAMPLE
 
-SAMPLE = (ROOT / "examples/meeting.txt").read_text("utf8").strip()
 COMMANDS = [
     "按你的建议，把联调推迟到24号，博客交给小林，25号完成。",
     "刚才那个博客任务还是交给小陈吧。",

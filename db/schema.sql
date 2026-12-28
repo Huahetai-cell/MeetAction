@@ -12,3 +12,8 @@ CREATE TABLE IF NOT EXISTS task_dependencies(
 CREATE TABLE IF NOT EXISTS messages(
  id INTEGER PRIMARY KEY, session_id TEXT, meeting_id INTEGER REFERENCES meetings,
  role TEXT, content TEXT, trace TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS task_changes(
+ id INTEGER PRIMARY KEY, meeting_id INTEGER NOT NULL REFERENCES meetings,
+ task_id INTEGER NOT NULL REFERENCES tasks, turn_id TEXT NOT NULL,
+ before_json TEXT NOT NULL, after_json TEXT NOT NULL, undone INTEGER DEFAULT 0);
+CREATE INDEX IF NOT EXISTS change_history ON task_changes(meeting_id,undone,id);

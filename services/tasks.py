@@ -1,6 +1,8 @@
 import json
+import os
 from datetime import date
 from typing import Annotated, Literal
+from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -118,6 +120,13 @@ def update_task(meeting_id: int, task_id: int, changes: Changes) -> dict:
     ):
         raise ValueError("修改字段无效")
     with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        old = db.execute(
+            "SELECT * FROM tasks WHERE id=? AND meeting_id=?", (task_id, meeting_id)
+        ).fetchone()
+        if old is None:
+            raise ValueError("当前会议没有该任务")
+        before = {k: old[k] for k in fields if old[k] != fields[k]}
         sql = (
             "UPDATE tasks SET "
             + ",".join(f"{k}=?" for k in fields)
@@ -125,4 +134,73 @@ def update_task(meeting_id: int, task_id: int, changes: Changes) -> dict:
         )
         if not db.execute(sql, (*fields.values(), task_id, meeting_id)).rowcount:
             raise ValueError("当前会议没有该任务")
+        if before:
+            db.execute(
+                """INSERT INTO task_changes(meeting_id,task_id,turn_id,before_json,after_json)
+                          VALUES(?,?,?,?,?)""",
+                (
+                    meeting_id,
+                    task_id,
+                    os.getenv("MEET_TURN") or uuid4().hex,
+                    json.dumps(before),
+                    json.dumps({k: fields[k] for k in before}),
+                ),
+            )
     return next(t for t in snapshot(meeting_id)[1] if t["id"] == task_id)
+
+
+def latest_edit(meeting_id):
+    with connect() as db:
+        rows = db.execute(
+            """SELECT * FROM task_changes WHERE meeting_id=? AND undone=0 AND turn_id=(
+            SELECT turn_id FROM task_changes WHERE meeting_id=? AND undone=0 ORDER BY id DESC LIMIT 1)
+            ORDER BY id""",
+            (meeting_id, meeting_id),
+        ).fetchall()
+    return [
+        {
+            "id": r["id"],
+            "task_id": r["task_id"],
+            "before": json.loads(r["before_json"]),
+            "after": json.loads(r["after_json"]),
+        }
+        for r in rows
+    ]
+
+
+def undo_edit(meeting_id: int, revision: int) -> dict:
+    """仅由用户确认按钮调用，原子撤销当前会议最近一轮任务编辑。"""
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        last = db.execute(
+            "SELECT id,turn_id FROM task_changes WHERE meeting_id=? AND undone=0 ORDER BY id DESC LIMIT 1",
+            (meeting_id,),
+        ).fetchone()
+        if not last or last["id"] != revision:
+            raise ValueError("任务已经发生变化，请刷新后再确认")
+        rows = db.execute(
+            "SELECT * FROM task_changes WHERE meeting_id=? AND undone=0 AND turn_id=? ORDER BY id DESC",
+            (meeting_id, last["turn_id"]),
+        ).fetchall()
+        ids = []
+        for change in rows:
+            tid = change["task_id"]
+            row = db.execute(
+                "SELECT * FROM tasks WHERE id=? AND meeting_id=?", (tid, meeting_id)
+            ).fetchone()
+            if not row or any(
+                row[k] != v for k, v in json.loads(change["after_json"]).items()
+            ):
+                raise ValueError("检测到其他修改，已取消整轮撤销")
+            restore = Changes.model_validate_json(change["before_json"]).model_dump(
+                exclude_unset=True, mode="json"
+            )
+            db.execute(
+                "UPDATE tasks SET "
+                + ",".join(f"{k}=?" for k in restore)
+                + " WHERE id=? AND meeting_id=?",
+                (*restore.values(), tid, meeting_id),
+            )
+            db.execute("UPDATE task_changes SET undone=1 WHERE id=?", (change["id"],))
+            ids.append(tid)
+    return {"restored": sorted(set(ids))}

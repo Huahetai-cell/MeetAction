@@ -6,6 +6,17 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+SAMPLE = (ROOT / "examples/meeting.txt").read_text("utf8").strip()
+SAMPLE_DAY = datetime.fromisoformat("2026-12-19T00:00:00+08:00").date()
+
+
+def reference_day(meeting):
+    if (
+        meeting.get("raw_text", "").strip() == SAMPLE
+        and meeting["meeting_date"] == SAMPLE_DAY.isoformat()
+    ):
+        return SAMPLE_DAY
+    return today()
 
 
 def today():

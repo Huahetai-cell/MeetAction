@@ -1,11 +1,11 @@
 from datetime import date, timedelta
 
-from db.database import snapshot, today
+from db.database import reference_day, snapshot
 from services.statistics import statistics
 
 
 def inspect_tasks(m, tasks, now=None):
-    now = (now or today()).isoformat()
+    now = (now or reference_day(m)).isoformat()
     by_id = {t["id"]: t for t in tasks}
     issues, seen = [], set()
 
