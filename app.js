@@ -537,12 +537,22 @@ function reset(next) {
 function newMeeting() {
   openDialog(
     "新建会议",
-    `<p class="muted">体验版支持逐行录入任务，保存后替换当前会议。请先导出要保留的内容。自由文本、文档与录音请使用完整版。</p><form id="create">
+    `<p class="muted">在本页解析，保存后替换当前会议。请先导出需要保留的内容。</p><form id="create">
+    <div class="sources"><button type="button" id="invite" class="outline">腾讯会议链接</button>
+    <button type="button" id="document" class="outline">文档上传</button>
+    <button type="button" id="advanced" class="outline">录音与腾讯同步</button></div>
+    <section id="importer" hidden>
+    <p id="hint" class="muted"></p>
+    <input id="file" type="file" accept=".txt,.md" hidden>
+    <textarea aria-label="导入内容" rows="4" maxlength="24000" id="source"></textarea>
+    <button type="button" id="apply" class="primary">识别并带入</button>
+    <p role="status" id="feedback"></p></section>
     <label>会议标题<input name="title" maxlength="50" required placeholder="例如 课程设计周会"></label>
     <label>会议日期<input type="date" name="date" required min="1900-01-01" max="9999-12-31" value="${new Date().toLocaleDateString("sv-SE")}"></label>
     <label>每行一项，最多 30 项<textarea name="notes" required maxlength="4000" rows="5" placeholder="任务 | 负责人 | 截止日期 | 前置行号&#10;编写接口 | 小陈 | 2026-12-23&#10;联调 | 小林 | 2026-12-22 | 1&#10;撰写博客"></textarea></label>
     <p class="muted">用 | 分隔，日期格式 YYYY-MM-DD。只有任务名称必填。前置行号从 1 开始，指向前面的任务。</p><p id="err" role="alert"></p><div class="buttons"><button class="primary">检查并创建</button></div></form>`,
   );
+  bindImport($("#create"));
   $("#create").onsubmit = (e) => {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.target)),
@@ -575,6 +585,8 @@ function newMeeting() {
           " 项有误，请检查标题、日期、分隔符或前置行号。");
       tasks.push({ title, owner, due, id: tasks.length + 1, dep, state: 0 });
     }
+    if (e.target.dataset.source)
+      data.notes = e.target.dataset.source + "\n\n" + data.notes;
     reset({ ...data, tasks, log: [], focus: 0, sample: false });
     log("创建会议", report(), ["按行解析", "检查排期"]);
   };
