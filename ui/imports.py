@@ -100,7 +100,9 @@ def source(mode, s):
             "支持 Word 正文和表格、文字版 PDF、TXT、Markdown。旧版 .doc 请另存为 .docx。"
         )
     elif mode == "录音转写":
-        st.caption("请仅上传已获同意的录音。Whisper 在本机转写，首次使用可能下载模型。")
+        st.caption(
+            "请仅上传已获同意的录音。Whisper 在应用服务器转写，首次使用可能下载模型。"
+        )
         upload = st.file_uploader(
             "会议录音 · 最大 100 MB，60 分钟",
             type=["wav", "m4a", "mp3"],
@@ -114,8 +116,8 @@ def source(mode, s):
                     upload.name.split(".")[-1].lower()
                 ],
             )
-            if st.button("开始本地转写"):
-                with st.spinner("正在本地识别语音，长录音可能需要几分钟…"):
+            if st.button("开始转写" if "_workspace" in s else "开始本地转写"):
+                with st.spinner("正在识别语音，长录音可能需要几分钟…"):
                     return transcribe(
                         upload.getvalue(),
                         {"中文": "zh", "英语": "en", "自动识别": None}[lang],

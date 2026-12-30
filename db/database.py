@@ -2,10 +2,12 @@ import json
 import os
 import sqlite3
 from contextlib import closing, contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+workspace = ContextVar("workspace", default=None)
 SAMPLE = (ROOT / "examples/meeting.txt").read_text("utf8").strip()
 SAMPLE_DAY = datetime.fromisoformat("2026-12-19T00:00:00+08:00").date()
 
@@ -24,7 +26,7 @@ def today():
 
 
 def folder():
-    path = Path(os.getenv("MEET_DATA") or ROOT / "data")
+    path = Path(workspace.get() or os.getenv("MEET_DATA") or ROOT / "data")
     path.mkdir(parents=True, exist_ok=True)
     return path
 

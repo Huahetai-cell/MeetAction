@@ -7,4 +7,5 @@ base="light"
 [browser]
 gatherUsageStats=false
 [server]
+maxUploadSize=100
 address="127.0.0.1"

@@ -1,4 +1,5 @@
 import os
+from secrets import compare_digest
 
 import streamlit as st
 from dotenv import load_dotenv
@@ -6,7 +7,7 @@ from dotenv import load_dotenv
 from agent.controller import run
 from agent.memory import recent
 from agent.mock import COMMANDS, SAMPLE
-from db.database import ROOT, folder, history, init, snapshot, today
+from db.database import ROOT, folder, history, init, snapshot, today, workspace
 from services.conflicts import inspect_tasks
 from services.statistics import statistics
 from services.tasks import LABEL, latest_edit
@@ -14,7 +15,31 @@ from ui.board import board
 from ui.imports import new_meeting
 
 st.set_page_config(page_title="会后见 · MeetAction", page_icon="◈", layout="wide")
-load_dotenv(ROOT / ".env")
+cloud = workspace.get() is not None
+if not cloud:
+    load_dotenv(ROOT / ".env")
+else:
+    st.caption(
+        "云端独立会话 · 刷新或断线后可能丢失记录，请及时导出。仅使用已获授权的演示材料。"
+    )
+    code = os.getenv("MEET_ACCESS_CODE", "")
+    if not code:
+        st.error(
+            "尚未设置课堂访问码。请管理员在 Secrets 配置 MEET_ACCESS_CODE 后重启。"
+        )
+        st.stop()
+    if not st.session_state.get("_admitted"):
+        st.title("会后见 · 智能会议助手")
+        st.write("输入课堂访问码，使用腾讯会议导入、录音转写和智能工作台。")
+        with st.form("access", clear_on_submit=True):
+            entered = st.text_input("课堂访问码", type="password")
+            if st.form_submit_button("进入工作台", type="primary"):
+                if compare_digest(entered.encode(), code.encode()):
+                    st.session_state["_admitted"] = True
+                    st.rerun()
+                st.error("访问码有误，请重新输入。")
+        st.link_button("免码体验示例", "https://huahetai-cell.github.io/MeetAction/")
+        st.stop()
 init()
 st.markdown(
     """<style>
@@ -93,6 +118,10 @@ with st.sidebar:
     st.link_button(
         "浏览器体验版 ↗", "https://huahetai-cell.github.io/MeetAction/", width="stretch"
     )
+    if cloud and st.button("清空本次会话"):
+        s["_workspace"].cleanup()
+        s.clear()
+        st.rerun()
     configured = bool(os.getenv("OPENAI_API_KEY"))
     online = st.toggle("在线模型", value=configured, disabled=not configured)
     st.caption(
@@ -102,12 +131,21 @@ with st.sidebar:
     )
     with st.expander("连接设置"):
         st.write(
-            "在项目 .env 中配置 OPENAI_API_KEY、OPENAI_MODEL、OPENAI_BASE_URL，重启服务后启用。"
+            "模型由部署者在 Secrets 中配置。请勿输入私人密钥。"
+            if cloud
+            else "在项目 .env 中配置 OPENAI_API_KEY、OPENAI_MODEL、OPENAI_BASE_URL，重启服务后启用。"
         )
         st.caption("北京时间 · " + str(today()))
 
 
 def execute(text, action=None):
+    if cloud and online and not action:
+        if len(text) > 24000 or s.get("_turns", 0) >= 20:
+            st.error(
+                "每条消息最多 24000 字，每个课堂会话最多 20 轮在线请求。请先导出成果。"
+            )
+            st.stop()
+        s["_turns"] = s.get("_turns", 0) + 1
     with st.status("正在连接会议助手…", expanded=True) as status:
 
         def progress(name, number):

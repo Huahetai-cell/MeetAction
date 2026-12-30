@@ -16,6 +16,21 @@
 
 浏览器版不运行 Python，不把你的指令发给 DeepSeek。回放来自独立虚构会议的真实验收，点击回放不会修改当前任务。断网时可下载仓库后直接打开 `web/index.html`，请在关闭标签页前导出成果。
 
+## 云端课堂版
+
+在 [Streamlit Community Cloud](https://share.streamlit.io/) 选择本仓库、main 分支、入口 `cloud.py` 和 Python 3.12。在 Advanced settings 的 Secrets 里配置下列字符串。访问码请使用独立随机值，只私下交给课堂参与者。请勿将真实值提交到仓库。部署前确认已获准使用相应模型额度。
+
+```toml
+MEET_ACCESS_CODE = ""
+OPENAI_BASE_URL = "https://api.deepseek.com"
+OPENAI_MODEL = "deepseek-flash"
+OPENAI_API_KEY = ""
+```
+
+未设置访问码时拒绝进入。未配置模型时可以使用模拟样例。每个会话单独创建临时数据库和导出目录，刷新或断开连接后可能丢失，请及时下载。在线请求限制为每会话 20 轮，重新连接可以重置，不是总费用上限。录音将上传到应用服务器处理，模型首次下载受网络与资源限制。腾讯同步还需配置下文的 OAuth 应用。仅使用获准公开演示的材料。
+
+GitHub Pages 的「新建会议」可在浏览器内解析腾讯会议邀请和 TXT、MD 的规范分工行。录音、Word、PDF、授权同步、自由对话要使用 Python 版。
+
 ## 本地启动
 
 Windows 可双击 `start.cmd`。首次运行需安装 Python 3.12 或 3.13 并联网安装依赖。也可在项目根目录执行以下 PowerShell 命令。
