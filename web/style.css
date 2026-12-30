@@ -643,6 +643,12 @@ textarea:focus {
 .event small {
   font-family: monospace;
 }
+.sources { display:flex; gap:8px; flex-wrap:wrap; }
+#importer { background:#f5f6ff; padding:14px; margin-top:10px; border-radius:12px; }
+#importer [hidden] { display:none; }
+#importer textarea { margin:10px 0; width:100%; }
+#importer input { max-width:100%; }
+#feedback { color:#4438be; font-size:13px; }
 dialog {
   width: min(520px, 93vw);
   border: 0;

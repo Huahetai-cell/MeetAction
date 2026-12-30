@@ -79,6 +79,28 @@ def check(page):
                 assert "撰写博客|小陈|2026-12-25" in path.read_text("utf8")
     click("关闭")
     click("新建会议")
+    click("腾讯会议链接")
+    source = page.get_by_label("导入内容")
+    source.fill("https://meeting.tencent.com.example.com/dm/invalid")
+    click("识别并带入")
+    expect(page.locator("#feedback")).to_contain_text("官方")
+    source.fill(
+        "会议主题：小组会议\n会议时间：2026/9/8\nhttps://meeting.tencent.com/dm/demo"
+    )
+    click("识别并带入")
+    expect(page.locator("[name=title]")).to_have_value("小组会议")
+    expect(page.locator("[name=date]")).to_have_value("2026-09-08")
+    click("文档上传")
+    page.locator("#file").set_input_files(
+        {
+            "name": "纪要.md",
+            "mimeType": "text/markdown",
+            "buffer": "小林负责联调，2026-12-24 完成。".encode(),
+        }
+    )
+    expect(page.locator("#feedback")).to_contain_text("已读取")
+    click("识别并带入")
+    expect(page.locator("[name=notes]")).to_have_value("联调 | 小林 | 2026-12-24")
     page.locator("[name=title]").fill("课程设计")
     page.locator("[name=notes]").fill(
         "测试接口 | 小李 | 2026-12-23\n接口联调 | 小吴 | 2026-12-22 | 1"
